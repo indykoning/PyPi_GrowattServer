@@ -493,6 +493,10 @@ class OpenApiV1(GrowattApi):
             GrowattV1ApiError: If the API returns an error response.
             requests.exceptions.RequestException: If there is an issue with the HTTP request.
 
+        Note:
+            Avoid "pv_on_off" on classic inverters: on a 7000TL3-S, switching off often returned
+            10001 although the inverter did turn off, and switching back on left it stuck in "Waiting".
+
         """
         return Inverter(self, device_sn).write_parameter(parameter_id, parameter_values)
 

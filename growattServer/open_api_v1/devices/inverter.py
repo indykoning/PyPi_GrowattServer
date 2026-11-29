@@ -200,6 +200,10 @@ class Inverter(AbstractDevice):
                 10009 - the date and time format is wrong
             requests.exceptions.RequestException: If there is an issue with the HTTP request.
 
+        Note:
+            Avoid "pv_on_off" on classic inverters: on a 7000TL3-S, switching off often returned
+            10001 although the inverter did turn off, and switching back on left it stuck in "Waiting".
+
         References:
             https://www.showdoc.com.cn/262556420217021/6118532122241417
 
