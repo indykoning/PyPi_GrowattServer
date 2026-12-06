@@ -9,6 +9,7 @@ from enum import Enum
 from typing import Any
 
 from growattServer import GrowattApi
+from growattServer.base_api import DEFAULT_TIMEOUT
 from growattServer.exceptions import GrowattV1ApiError
 
 from .devices import AbstractDevice, Min, ParameterValue, Sph
@@ -45,16 +46,21 @@ class OpenApiV1(GrowattApi):
 
         return f"Python/{python_version} ({system} {release}; {machine})"
 
-    def __init__(self, token: str) -> None:
+    def __init__(
+        self,
+        token: str,
+        timeout: float | tuple[float, float] | None = DEFAULT_TIMEOUT,
+    ) -> None:
         """
         Initialize the Growatt API client with V1 API support.
 
         Args:
             token (str): API token for authentication (required for V1 API access).
+            timeout: Timeout in seconds for every request, see :class:`GrowattApi`.
 
         """
         # Initialize the base class
-        super().__init__(agent_identifier=self._create_user_agent())
+        super().__init__(agent_identifier=self._create_user_agent(), timeout=timeout)
 
         # Add V1 API specific properties
         self.api_url = f"{self.server_url}v1/"

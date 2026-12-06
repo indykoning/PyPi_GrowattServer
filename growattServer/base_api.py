@@ -28,6 +28,9 @@ BATT_MODE_GRID_FIRST = 2
 # for the reports behind this.
 RATE_LIMITED_CODE = "507"
 
+# Seconds to wait for Growatt to connect and to send each part of a response.
+DEFAULT_TIMEOUT = 30.0
+
 
 def _raise_if_rate_limited(response: requests.Response) -> None:
     """
@@ -82,6 +85,19 @@ def hash_password(password: str) -> str:
     return password_md5
 
 
+class _TimeoutSession(requests.Session):
+    """Session that applies a default timeout to requests that do not set one."""
+
+    def __init__(self, timeout: float | tuple[float, float] | None) -> None:
+        super().__init__()
+        self.timeout = timeout
+
+    def request(self, method: str | bytes, url: str | bytes, *args: Any, **kwargs: Any) -> requests.Response:
+        """Send a request, waiting at most `timeout` unless the call sets its own."""
+        kwargs.setdefault("timeout", self.timeout)
+        return super().request(method, url, *args, **kwargs)
+
+
 class Timespan(IntEnum):
     """Enumeration of supported timespans."""
 
@@ -101,6 +117,7 @@ class GrowattApi:
         add_random_user_id: bool = False,
         agent_identifier: str | None = None,
         session: requests.Session | None = None,
+        timeout: float | tuple[float, float] | None = DEFAULT_TIMEOUT,
     ) -> None:
         """
         Initialize the Growatt API client.
@@ -121,6 +138,13 @@ class GrowattApi:
                 lockout (which arrives as HTTP 200).
                 The User-Agent of a supplied session is only changed when
                 ``agent_identifier`` or ``add_random_user_id`` is given.
+                The ``timeout`` argument does not apply to a supplied session;
+                configure its timeouts yourself.
+            timeout: Timeout in seconds for every request on the session the
+                library creates, passed to ``requests`` as is: a number for
+                both the connect and the read timeout, a ``(connect, read)``
+                tuple, or ``None`` to wait forever. A request that times out
+                raises :class:`requests.exceptions.Timeout`.
 
         """
         if agent_identifier is not None:
@@ -131,7 +155,7 @@ class GrowattApi:
             random_number = "".join(str(secrets.randbelow(10)) for _ in range(5))
             self.agent_identifier += " - " + random_number
 
-        self.session = session if session is not None else requests.Session()
+        self.session = session if session is not None else _TimeoutSession(timeout)
 
         # Append rather than assign: a caller-supplied session may already carry
         # hooks of its own, and replacing the dict would silently drop them.
