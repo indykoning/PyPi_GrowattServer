@@ -29,7 +29,7 @@ BATT_MODE_GRID_FIRST = 2
 RATE_LIMITED_CODE = "507"
 
 # Seconds to wait for Growatt to connect and to send each part of a response.
-DEFAULT_TIMEOUT = 30.0
+DEFAULT_TIMEOUT = 30
 
 
 def _raise_if_rate_limited(response: requests.Response) -> None:
