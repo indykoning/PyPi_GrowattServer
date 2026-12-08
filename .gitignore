@@ -29,3 +29,6 @@ MANIFEST
 
 # Symlink
 examples/growattServer
+
+# Test results
+junit/
