@@ -28,6 +28,9 @@ BATT_MODE_GRID_FIRST = 2
 # for the reports behind this.
 RATE_LIMITED_CODE = "507"
 
+# Seconds to wait for Growatt to connect and to send each part of a response.
+DEFAULT_TIMEOUT = 30
+
 
 def _raise_if_rate_limited(response: requests.Response) -> None:
     """
@@ -60,6 +63,14 @@ def _raise_if_rate_limited(response: requests.Response) -> None:
         raise GrowattRateLimitError(error_code=RATE_LIMITED_CODE)
 
 
+def _raise_for_status(response: requests.Response, *args: object, **kwargs: object) -> None:
+    """Raise on Growatt's 507 refusal and on HTTP errors; the session's response hook."""
+    _ = args
+    _ = kwargs
+    _raise_if_rate_limited(response)
+    response.raise_for_status()
+
+
 def hash_password(password: str) -> str:
     """
     Return a modified MD5-like hex digest with 'c' substitutions.
@@ -72,6 +83,19 @@ def hash_password(password: str) -> str:
         if password_md5[i] == "0":
             password_md5 = password_md5[0:i] + "c" + password_md5[i + 1:]
     return password_md5
+
+
+class _TimeoutSession(requests.Session):
+    """Session that applies a default timeout to requests that do not set one."""
+
+    def __init__(self, timeout: float | tuple[float, float] | None) -> None:
+        super().__init__()
+        self.timeout = timeout
+
+    def request(self, method: str | bytes, url: str | bytes, *args: Any, **kwargs: Any) -> requests.Response:
+        """Send a request, waiting at most `timeout` unless the call sets its own."""
+        kwargs.setdefault("timeout", self.timeout)
+        return super().request(method, url, *args, **kwargs)
 
 
 class Timespan(IntEnum):
@@ -88,13 +112,39 @@ class GrowattApi:
     server_url = "https://openapi.growatt.com/"
     agent_identifier = "Dalvik/2.1.0 (Linux; U; Android 12; https://github.com/indykoning/PyPi_GrowattServer)"
 
-    def __init__(self, add_random_user_id: bool = False, agent_identifier: str | None = None) -> None:
+    def __init__(
+        self,
+        add_random_user_id: bool = False,
+        agent_identifier: str | None = None,
+        session: requests.Session | None = None,
+        timeout: float | tuple[float, float] | None = DEFAULT_TIMEOUT,
+    ) -> None:
         """
         Initialize the Growatt API client.
 
         Args:
             add_random_user_id: Append a short random suffix to the user-agent.
             agent_identifier: Optional override for the user-agent string.
+            session: An existing :class:`requests.Session` to use instead of
+                creating a fresh one. Passing one lets a consumer share a
+                single session across API instances and restore persisted
+                cookies at startup, so a login is not needed on every call --
+                which is what drives accounts into the 507 lockout. The library
+                stores nothing itself: persistence stays the caller's business,
+                and so is skipping ``login()`` while the restored cookies are
+                still valid. The session gets a response hook that, for every
+                request made through it, raises on HTTP errors and raises
+                :class:`GrowattRateLimitError` when the body carries the 507
+                lockout (which arrives as HTTP 200).
+                The User-Agent of a supplied session is only changed when
+                ``agent_identifier`` or ``add_random_user_id`` is given.
+                The ``timeout`` argument does not apply to a supplied session;
+                configure its timeouts yourself.
+            timeout: Timeout in seconds for every request on the session the
+                library creates, passed to ``requests`` as is: a number for
+                both the connect and the read timeout, a ``(connect, read)``
+                tuple, or ``None`` to wait forever. A request that times out
+                raises :class:`requests.exceptions.Timeout`.
 
         """
         if agent_identifier is not None:
@@ -105,18 +155,24 @@ class GrowattApi:
             random_number = "".join(str(secrets.randbelow(10)) for _ in range(5))
             self.agent_identifier += " - " + random_number
 
-        self.session = requests.Session()
+        self.session = session if session is not None else _TimeoutSession(timeout)
 
-        def _raise_for_status(response, *args: object, **kwargs: object) -> None:
-            _ = args
-            _ = kwargs
-            _raise_if_rate_limited(response)
-            response.raise_for_status()
+        # Append rather than assign: a caller-supplied session may already carry
+        # hooks of its own, and replacing the dict would silently drop them.
+        hooks = self.session.hooks.setdefault("response", [])
+        if callable(hooks):        # requests allows a bare callable here
+            hooks = [hooks]
+        # Several instances sharing one session must not stack one copy each,
+        # or every response would be checked once per instance. Compared by
+        # identity, so an unrelated hook that happens to share the name is kept.
+        already_installed = any(hook is _raise_for_status for hook in hooks)
+        self.session.hooks["response"] = hooks if already_installed else [*hooks, _raise_for_status]
 
-        self.session.hooks = {"response": [_raise_for_status]}
-
-        headers = {"User-Agent": self.agent_identifier}
-        self.session.headers.update(headers)
+        # A supplied session keeps its own User-Agent unless the caller asked
+        # for one; otherwise several instances on one session would overwrite
+        # each other and the caller's header.
+        if session is None or agent_identifier is not None or add_random_user_id:
+            self.session.headers.update({"User-Agent": self.agent_identifier})
 
     def __get_date_string(self, timespan: Timespan | None = None, date: datetime.datetime | None = None) -> str:
         if timespan is not None and not isinstance(timespan, Timespan):

@@ -96,6 +96,14 @@ api = growattServer.GrowattApi(True) # Adds a randomly generated User ID to the 
 api = growattServer.GrowattApi(False, "my_user_agent_value") # Overrides the default and uses "my_user_agent_value" in the User-Agent header
 ```
 
+Every request times out after 30 seconds by default and raises `requests.exceptions.Timeout`, so a server that stops answering cannot block the caller forever. Pass `timeout` to change it: a number of seconds, a `(connect, read)` tuple, or `None` to wait indefinitely. `OpenApiV1` takes the same argument. When you pass your own `session`, the library uses it as is, so set its timeouts yourself.
+
+```python
+api = growattServer.GrowattApi(timeout=10)
+
+api = growattServer.OpenApiV1(token="YOUR_API_TOKEN", timeout=(5, 60))
+```
+
 ## Note
 
 This is based on the endpoints used on the mobile app and could be changed without notice.
