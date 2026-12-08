@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Clone repo
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 #      - name: Ensure latest tag is in setup.py if i forgot
 #        run: |
 #          sed -i "s/version=\"[0-9\.]*\"/version=\"$(git describe --tags)\"/g" setup.py
@@ -20,11 +20,11 @@ jobs:
 #          git commit -m "Ensure setup.py contains the latest tag"
 #          git push
       - name: Set up Python
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v5
         with:
-          python-version: 3.9
+          python-version: "3.12"
       - name: Install dependencies
-        run: pip install wheel
+        run: pip install wheel setuptools
       - name: Build package
         run: python setup.py sdist bdist_wheel
       - name: Upload package
