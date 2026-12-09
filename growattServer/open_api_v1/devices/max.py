@@ -18,7 +18,9 @@ class Max(AbstractDevice):
 
         Note:
             This endpoint is rate limited, so avoid polling it too
-            frequently. Values in the response may be returned as strings.
+            frequently; faster calls can fail with error 10012
+            (`error_frequently_access`). Values in the response may
+            be returned as strings.
 
         Returns:
             dict: A dictionary containing the MAX inverter energy data.
