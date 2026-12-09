@@ -1,74 +1,65 @@
-"""Tests for MAX device support in the OpenAPI V1 client."""
+"""MAX inverter (device type 4) support in the V1 API."""
 
-from __future__ import annotations
+import pytest
 
-import unittest
+import growattServer
+from growattServer import GrowattV1ApiError
+from growattServer.open_api_v1.devices import Max
 
-from growattServer.open_api_v1 import DeviceType, GrowattV1ApiError, OpenApiV1
-from growattServer.open_api_v1.devices.max import Max
+SN = "ABC1234567"
 
 
-class FakeResponse:
-    """Minimal response object returned by FakeSession."""
-
+class _Response:
     def __init__(self, payload):
-        self.payload = payload
+        self._payload = payload
 
     def json(self):
-        return self.payload
+        return self._payload
 
 
-class FakeSession:
-    """Record requests instead of performing HTTP calls."""
+class _RecordingSession:
+    """Stands in for requests.Session and records every call."""
 
-    def __init__(self, payload):
-        self.payload = payload
-        self.headers = {}
-        self.post_calls = []
+    def __init__(self, payload=None):
+        self.calls = []
+        self.payload = payload if payload is not None else {"error_code": 0, "error_msg": "", "data": {"ok": True}}
 
-    def post(self, url, data=None, **kwargs):
-        self.post_calls.append((url, data, kwargs))
-        return FakeResponse(self.payload)
+    def get(self, url, **kwargs):
+        self.calls.append(("GET", url, kwargs))
+        return _Response(self.payload)
 
-
-class TestMax(unittest.TestCase):
-    """Tests for MAX (device type 4) support."""
-
-    def make_api(self, payload):
-        api = OpenApiV1(token="test-token")
-        api.session = FakeSession(payload)
-        return api
-
-    def test_get_device_returns_max_for_type_4(self):
-        api = self.make_api({"error_code": 0, "data": {}})
-
-        device = api.get_device(4, "ABC1234567")
-
-        self.assertIsInstance(device, Max)
-        self.assertEqual(device.device_type, 4)
-        self.assertEqual(DeviceType.MAX, Max.DEVICE_TYPE_ID)
-
-    def test_max_energy_posts_max_sn_to_endpoint(self):
-        api = self.make_api(
-            {"error_code": 0, "data": {"deviceSn": "ABC1234567"}}
-        )
-
-        result = api.max_energy("ABC1234567")
-
-        self.assertEqual(result, {"deviceSn": "ABC1234567"})
-        self.assertEqual(len(api.session.post_calls), 1)
-        url, data, _kwargs = api.session.post_calls[0]
-        self.assertTrue(url.endswith("v1/device/max/max_last_data"))
-        self.assertEqual(data, {"max_sn": "ABC1234567"})
-
-    def test_max_energy_raises_on_api_error(self):
-        api = self.make_api(
-            {"error_code": 10001, "error_msg": "no permission"}
-        )
-
-        with self.assertRaises(GrowattV1ApiError):
-            api.max_energy("ABC1234567")
+    def post(self, url, **kwargs):
+        self.calls.append(("POST", url, kwargs))
+        return _Response(self.payload)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.fixture
+def api():
+    api = growattServer.OpenApiV1(token="test-token")  # noqa: S106
+    api.session = _RecordingSession()
+    return api
+
+
+def test_get_device_returns_max_for_type_4(api):
+    device = api.get_device(SN, growattServer.DeviceType.MAX.value)
+
+    assert isinstance(device, Max)
+    assert device.device_sn == SN
+
+
+def test_max_energy_posts_serial_as_max_sn(api):
+    assert api.max_energy(SN) == {"ok": True}
+
+    method, url, kwargs = api.session.calls[0]
+    assert method == "POST"
+    assert url.endswith("v1/device/max/max_last_data")
+    assert kwargs["data"] == {"max_sn": SN}
+
+
+def test_api_errors_are_raised(api):
+    api.session.payload = {"error_code": 10012, "error_msg": "error_frequently_access"}
+
+    with pytest.raises(GrowattV1ApiError) as err:
+        api.max_energy(SN)
+
+    assert err.value.error_code == 10012
