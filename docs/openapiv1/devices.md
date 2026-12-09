@@ -4,11 +4,11 @@ Devices offer a generic way to interact with your device using the V1 API withou
 
 ```python
 import growattServer
-from growattServer.open_api_v1.devices import Inverter, Min, Sph
+from growattServer.open_api_v1.devices import Inverter, Max, Min, Sph
 
 api = growattServer.OpenApiV1(token="YOUR_API_TOKEN")
 
-device = Sph(api, 'YOUR_DEVICE_SERIAL_NUMBER') # or Min(...) / Inverter(...) for a classic inverter
+device = Sph(api, 'YOUR_DEVICE_SERIAL_NUMBER') # or Min(...) / Max(...) / Inverter(...) for a classic inverter
 device.detail()
 device.energy()
 device.energy_history()
@@ -42,5 +42,6 @@ The basic methods are described here
 | `device.write_parameter(parameter_id, parameter_values)` | parameter_id: String, parameter_values: Dict/Array | Set parameters on any inverter. Parameter values can be a single value, a list, or a dictionary. |
 
 However some device classes harbor more methods, which will be described in their respective readmes:
-- [SPH/MIX](./devices/sph.md)
+- [MAX](./devices/max.md)
+-[SPH/MIX](./devices/sph.md)
 - [Min/TLX](./devices/min.md)
