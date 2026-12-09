@@ -43,5 +43,5 @@ The basic methods are described here
 
 However some device classes harbor more methods, which will be described in their respective readmes:
 - [MAX](./devices/max.md)
--[SPH/MIX](./devices/sph.md)
+- [SPH/MIX](./devices/sph.md)
 - [Min/TLX](./devices/min.md)
