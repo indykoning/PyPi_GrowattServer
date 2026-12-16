@@ -39,11 +39,11 @@ Devices offer a generic way to interact with your device using the V1 API withou
 
 ```python
 import growattServer
-from growattServer.open_api_v1.devices import Inverter, Min, Sph
+from growattServer.open_api_v1.devices import Inverter, Max, Min, Sph
 
 api = growattServer.OpenApiV1(token="YOUR_API_TOKEN")
 
-my_inverter = Sph(api, 'YOUR_DEVICE_SERIAL_NUMBER') # or Min(...) / Inverter(...)
+my_inverter = Sph(api, 'YOUR_DEVICE_SERIAL_NUMBER') # or Min(...) / Max(...) / Inverter(...)
 my_inverter.detail()
 my_inverter.energy()
 my_inverter.energy_history()
@@ -74,6 +74,14 @@ Methods for classic inverters (type 1), e.g. the TL3-S three-phase string invert
 | `api.inverter_energy_history(device_sn, start_date=None, end_date=None, timezone=None, page=None, limit=None)` | device_sn: String, start_date: Date, end_date: Date, timezone: String, page: Int, limit: Int | Get the 5-minute history of a classic inverter (7-day max range, at most 100 records per page). |
 | `api.inverter_read_parameter(device_sn, parameter_id, start_address=None, end_address=None)` | device_sn: String, parameter_id: String, start_address: Int, end_address: Int | Read a specific setting for a classic inverter. |
 | `api.inverter_write_parameter(device_sn, parameter_id, parameter_values)` | device_sn: String, parameter_id: String, parameter_values: Dict/Array | Set parameters on a classic inverter. |
+
+#### MAX Methods
+
+Methods for MAX devices (type 4).
+
+| Method | Arguments | Description |
+|:---|:---|:---|
+| `api.max_energy(device_sn)` | device_sn: String | Get latest energy data for a MAX inverter. Rate limited: faster calls can fail with error 10012 (`error_frequently_access`). |
 
 #### MIN Methods
 

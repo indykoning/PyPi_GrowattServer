@@ -12,7 +12,7 @@ from growattServer import GrowattApi
 from growattServer.base_api import DEFAULT_TIMEOUT
 from growattServer.exceptions import GrowattV1ApiError
 
-from .devices import AbstractDevice, Inverter, Min, ParameterValue, Sph
+from .devices import AbstractDevice, Inverter, Max, Min, ParameterValue, Sph
 
 
 class DeviceType(Enum):
@@ -21,7 +21,7 @@ class DeviceType(Enum):
     INVERTER = Inverter.DEVICE_TYPE_ID
     STORAGE = 2
     OTHER = 3
-    MAX = 4
+    MAX = Max.DEVICE_TYPE_ID
     SPH = Sph.DEVICE_TYPE_ID  # (MIX)
     SPA = 6
     MIN = Min.DEVICE_TYPE_ID
@@ -375,6 +375,8 @@ class OpenApiV1(GrowattApi):
         match device_type:
             case Inverter.DEVICE_TYPE_ID:
                 return Inverter(self, device_sn)
+            case Max.DEVICE_TYPE_ID:
+                return Max(self, device_sn)
             case Sph.DEVICE_TYPE_ID:
                 return Sph(self, device_sn)
             case Min.DEVICE_TYPE_ID:
@@ -505,6 +507,27 @@ class OpenApiV1(GrowattApi):
 
         """
         return Inverter(self, device_sn).write_parameter(parameter_id, parameter_values)
+
+    def max_energy(self, device_sn: str) -> dict[str, Any]:
+        """
+        Get energy data for a MAX inverter.
+
+        Note:
+            This endpoint is rate limited, so avoid polling it too
+            frequently. Values in the response may be returned as strings.
+
+        Args:
+            device_sn (str): The serial number of the MAX inverter.
+
+        Returns:
+            dict: A dictionary containing the MAX inverter energy data.
+
+        Raises:
+            GrowattV1ApiError: If the API returns an error response.
+            requests.exceptions.RequestException: If there is an issue with the HTTP request.
+
+        """
+        return Max(self, device_sn).energy()
 
     def min_detail(self, device_sn: str) -> dict[str, Any]:
         """
