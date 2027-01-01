@@ -497,6 +497,30 @@ class Sph(AbstractDevice):
 
         return periods
 
+    def _get_stop_soc(self, settings_data: dict[str, Any], field: str, default: int) -> int:
+        """
+        Get a stop SOC from settings data.
+
+        The API returns the limit that belongs to the charge/discharge time periods
+        with suffix 2. Suffix 1 is the limit for load priority mode. The name without
+        a suffix is only used when there is no value with suffix 2.
+
+        Args:
+            settings_data (dict): Settings data from sph_detail call.
+            field (str): Field name without suffix.
+            default (int): Value to return when no limit is set.
+
+        Returns:
+            int: The stop SOC percentage.
+
+        """
+        for key in (f"{field}2", field):
+            value = settings_data.get(key)
+            if value not in (None, "null", ""):
+                return int(value)
+
+        return default
+
     def read_ac_charge_times(self, settings_data: dict[str, Any] | None = None) -> dict[str, Any]:
         """
         Read AC charge time periods and settings from an SPH inverter.
@@ -544,18 +568,12 @@ class Sph(AbstractDevice):
 
         # Extract global charge settings
         charge_power = settings_data.get("chargePowerCommand", 0)
-        charge_stop_soc = settings_data.get("wchargeSOCLowLimit", 100)
+        charge_stop_soc = self._get_stop_soc(settings_data, "wchargeSOCLowLimit", 100)
         mains_enabled_raw = settings_data.get("acChargeEnable", 0)
 
         # Handle null/empty values
         if charge_power == "null" or charge_power is None or charge_power == "":
             charge_power = 0
-        if (
-            charge_stop_soc == "null"
-            or charge_stop_soc is None
-            or charge_stop_soc == ""
-        ):
-            charge_stop_soc = 100
         if (
             mains_enabled_raw == "null"
             or mains_enabled_raw is None
@@ -567,7 +585,7 @@ class Sph(AbstractDevice):
 
         return {
             "charge_power": int(charge_power),
-            "charge_stop_soc": int(charge_stop_soc),
+            "charge_stop_soc": charge_stop_soc,
             "mains_enabled": mains_enabled,
             "periods": self._parse_time_periods(settings_data, "Charge"),
         }
@@ -618,7 +636,7 @@ class Sph(AbstractDevice):
 
         # Extract global discharge settings
         discharge_power = settings_data.get("disChargePowerCommand", 0)
-        discharge_stop_soc = settings_data.get("wdisChargeSOCLowLimit", 10)
+        discharge_stop_soc = self._get_stop_soc(settings_data, "wdisChargeSOCLowLimit", 10)
 
         # Handle null/empty values
         if (
@@ -627,15 +645,9 @@ class Sph(AbstractDevice):
             or discharge_power == ""
         ):
             discharge_power = 0
-        if (
-            discharge_stop_soc == "null"
-            or discharge_stop_soc is None
-            or discharge_stop_soc == ""
-        ):
-            discharge_stop_soc = 10
 
         return {
             "discharge_power": int(discharge_power),
-            "discharge_stop_soc": int(discharge_stop_soc),
+            "discharge_stop_soc": discharge_stop_soc,
             "periods": self._parse_time_periods(settings_data, "Discharge"),
         }

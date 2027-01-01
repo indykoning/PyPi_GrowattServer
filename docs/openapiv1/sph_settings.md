@@ -188,6 +188,7 @@ For SPH (hybrid inverter) systems, the public V1 API provides methods to read an
   * `settings_data`: Settings data from sph_detail() (not used if device_sn is provided)
 * note: Either `device_sn` or `settings_data` must be provided
 * returns: Dict with `charge_power`, `charge_stop_soc`, `mains_enabled`, and `periods` list
+* note: `charge_stop_soc` is read from `wchargeSOCLowLimit2`
 
 ## AC Discharge Time Periods
 
@@ -209,3 +210,4 @@ For SPH (hybrid inverter) systems, the public V1 API provides methods to read an
   * `settings_data`: Settings data from sph_detail() (not used if device_sn is provided)
 * note: Either `device_sn` or `settings_data` must be provided
 * returns: Dict with `discharge_power`, `discharge_stop_soc`, and `periods` list
+* note: `discharge_stop_soc` is read from `wdisChargeSOCLowLimit2`
